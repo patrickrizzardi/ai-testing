@@ -1,7 +1,6 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { walkFiles } from "../files.ts";
+import { walkFiles, withTempDir } from "../files.ts";
 import { runProcess } from "../process.ts";
 import { fail, ok, type Result, type TestsResult } from "../types.ts";
 import { parseJunit } from "./junit.ts";
@@ -16,10 +15,9 @@ function unhandledErrorCount(output: string): number {
   return match ? Number(match[1]) : 0;
 }
 
-async function runTestFile(testFile: string, displayName: string, solutionDir: string): Promise<TestsResult> {
-  const reportDirectory = mkdtempSync(join(tmpdir(), "grade-junit-"));
-  const reportPath = join(reportDirectory, "report.xml");
-  try {
+function runTestFile(testFile: string, displayName: string, solutionDir: string): Promise<TestsResult> {
+  return withTempDir("grade-junit-", async (reportDirectory) => {
+    const reportPath = join(reportDirectory, "report.xml");
     const { stdout, stderr, exitCode, signalCode } = await runProcess(
       ["bun", "test", testFile, "--reporter=junit", `--reporter-outfile=${reportPath}`],
       { cwd: GRADE_DIRECTORY, env: { ...Bun.env, SOLUTION_DIR: solutionDir }, timeoutMs: TEST_FILE_TIMEOUT_MS },
@@ -41,9 +39,7 @@ async function runTestFile(testFile: string, displayName: string, solutionDir: s
       total: result.total + extraFailures.length,
       failures: [...result.failures, ...extraFailures],
     };
-  } finally {
-    rmSync(reportDirectory, { recursive: true, force: true });
-  }
+  });
 }
 
 /**

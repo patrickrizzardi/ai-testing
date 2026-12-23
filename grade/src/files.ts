@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fail, ok, type Result, type SourceFile } from "./types.ts";
 
@@ -17,6 +18,16 @@ export function testIgnoreGlobs(rootDirectory: string): string[] {
   const directoryGlobs = [...TEST_DIRECTORIES].map((name) => `${rootDirectory}/**/${name}/**`);
   const fileGlobs = TEST_SUFFIXES.map((suffix) => `${rootDirectory}/**/*.${suffix}.*`);
   return [...directoryGlobs, ...fileGlobs];
+}
+
+/** Runs `work` with a fresh temporary directory named from `prefix`, removed afterwards even if `work` throws. */
+export async function withTempDir<Value>(prefix: string, work: (directory: string) => Value | Promise<Value>): Promise<Value> {
+  const directory = mkdtempSync(join(tmpdir(), prefix));
+  try {
+    return await work(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 export function errorMessage(error: unknown): string {

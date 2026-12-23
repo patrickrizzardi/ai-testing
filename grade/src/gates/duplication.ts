@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { IGNORED_DIRECTORIES, isTestPath, readJsonFile, testIgnoreGlobs } from "../files.ts";
+import { IGNORED_DIRECTORIES, isTestPath, readJsonFile, testIgnoreGlobs, withTempDir } from "../files.ts";
 import { fail, ok, sortFindings, type Finding, type Result } from "../types.ts";
 
 const JSCPD_BIN = join(import.meta.dir, "..", "..", "node_modules", "jscpd", "bin", "jscpd");
@@ -66,8 +64,7 @@ function ignoreGlobs(solutionDir: string): string {
  * roughly linear in total source size.
  */
 export async function scanDuplication(solutionDir: string, minTokens: number): Promise<Result<Finding[]>> {
-  const outputDirectory = mkdtempSync(join(tmpdir(), "grade-jscpd-"));
-  try {
+  return withTempDir("grade-jscpd-", async (outputDirectory) => {
     const process = Bun.spawn(
       [
         "bun",
@@ -95,7 +92,5 @@ export async function scanDuplication(solutionDir: string, minTokens: number): P
     const report = readJsonFile(join(outputDirectory, "jscpd-report.json"));
     if (!report.ok) return fail(`jscpd produced no readable report: ${report.error}`);
     return ok(duplicatesToFindings(report.value, solutionDir));
-  } finally {
-    rmSync(outputDirectory, { recursive: true, force: true });
-  }
+  });
 }
