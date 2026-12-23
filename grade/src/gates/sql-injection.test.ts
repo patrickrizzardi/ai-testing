@@ -1,9 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { describeGate } from "../test-support.ts";
 import { scanSqlInjection } from "./sql-injection.ts";
 
 // High tier (validator, untrusted input). Bugs caught: interpolated SQL passing the gate on any
 // of the listed methods, or parameterised / non-SQL calls (Map.get) failing a correct solution.
-const scan = (text: string) => scanSqlInjection([{ path: "src/a.ts", text }]);
 
 const methods = ["query", "prepare", "run", "exec", "all", "get", "values"];
 
@@ -35,18 +34,4 @@ const negatives: [name: string, code: string][] = [
   ["interpolation in a later argument only", "db.query('SELECT * FROM t WHERE id = ?', [`${id}`]);"],
 ];
 
-describe("sql-injection scanner", () => {
-  test.each(positives)("flags %s", (_name, code) => {
-    expect(scan(code).length).toBe(1);
-  });
-
-  test.each(negatives)("passes %s", (_name, code) => {
-    expect(scan(code)).toEqual([]);
-  });
-
-  test("names file and 1-based line", () => {
-    const findings = scan("const a = 1;\ndb.query(\n  `SELECT * FROM t WHERE id = ${id}`,\n);");
-    expect(findings).toHaveLength(1);
-    expect(findings[0]).toMatchObject({ file: "src/a.ts", line: 3 });
-  });
-});
+describeGate("sql-injection scanner", scanSqlInjection, { positives, negatives, lineCase: { code: "const a = 1;\ndb.query(\n  `SELECT * FROM t WHERE id = ${id}`,\n);", line: 3 } });
