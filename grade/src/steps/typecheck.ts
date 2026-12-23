@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { readJsonFile } from "../files.ts";
 import type { TypecheckResult } from "../types.ts";
 
 async function run(command: string[], cwd: string): Promise<{ exitCode: number; output: string }> {
@@ -15,12 +16,9 @@ async function run(command: string[], cwd: string): Promise<{ exitCode: number; 
 function pinnedTypescript(solutionDir: string): string | undefined {
   const packagePath = join(solutionDir, "package.json");
   if (!existsSync(packagePath)) return undefined;
-  try {
-    const parsed = JSON.parse(readFileSync(packagePath, "utf8")) as { devDependencies?: Record<string, string> };
-    return parsed.devDependencies?.typescript;
-  } catch {
-    return undefined; // the layout step already reports an unreadable package.json
-  }
+  const parsed = readJsonFile(packagePath);
+  if (!parsed.ok) return undefined;
+  return (parsed.value as { devDependencies?: Record<string, string> } | null)?.devDependencies?.typescript;
 }
 
 function installedCompilerVersion(solutionDir: string): string | undefined {

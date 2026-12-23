@@ -1,5 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { readJsonFile } from "./files.ts";
 import { fail, ok, type Result } from "./types.ts";
 
 export const GATE_IDS = ["duct-tape", "swallowed-error", "sql-injection", "duplication"] as const;
@@ -62,11 +63,7 @@ export function loadTaskConfig(taskId: string): Result<TaskConfig> {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(taskId)) return fail(`invalid task id "${taskId}" (expected like te-be)`);
   const configPath = join(TASKS_DIRECTORY, `${taskId}.json`);
   if (!existsSync(configPath)) return fail(`no config for task "${taskId}": ${configPath} does not exist`);
-  let raw: unknown;
-  try {
-    raw = JSON.parse(readFileSync(configPath, "utf8"));
-  } catch (error) {
-    return fail(`${configPath}: invalid JSON (${error instanceof Error ? error.message : String(error)})`);
-  }
-  return parseTaskConfig(raw, configPath);
+  const raw = readJsonFile(configPath);
+  if (!raw.ok) return fail(`${configPath}: invalid JSON (${raw.error})`);
+  return parseTaskConfig(raw.value, configPath);
 }

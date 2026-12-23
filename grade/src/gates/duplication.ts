@@ -1,7 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { IGNORED_DIRECTORIES, isTestPath, testIgnoreGlobs } from "../files.ts";
+import { IGNORED_DIRECTORIES, isTestPath, readJsonFile, testIgnoreGlobs } from "../files.ts";
 import { fail, ok, sortFindings, type Finding, type Result } from "../types.ts";
 
 const JSCPD_BIN = join(import.meta.dir, "..", "..", "node_modules", "jscpd", "bin", "jscpd");
@@ -92,13 +92,9 @@ export async function scanDuplication(solutionDir: string, minTokens: number): P
     );
     const [stderr, exitCode] = await Promise.all([new Response(process.stderr).text(), process.exited]);
     if (exitCode !== 0) return fail(`jscpd exited ${exitCode}: ${stderr.trim()}`);
-    let report: unknown;
-    try {
-      report = JSON.parse(readFileSync(join(outputDirectory, "jscpd-report.json"), "utf8"));
-    } catch (error) {
-      return fail(`jscpd produced no readable report: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    return ok(duplicatesToFindings(report, solutionDir));
+    const report = readJsonFile(join(outputDirectory, "jscpd-report.json"));
+    if (!report.ok) return fail(`jscpd produced no readable report: ${report.error}`);
+    return ok(duplicatesToFindings(report.value, solutionDir));
   } finally {
     rmSync(outputDirectory, { recursive: true, force: true });
   }

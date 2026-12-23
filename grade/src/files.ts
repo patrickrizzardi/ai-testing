@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { SourceFile } from "./types.ts";
+import { fail, ok, type Result, type SourceFile } from "./types.ts";
 
 const SOURCE_EXTENSION = /\.(ts|tsx|mts|cts)$/;
 const TEST_SUFFIXES = ["test", "spec"] as const;
@@ -17,6 +17,19 @@ export function testIgnoreGlobs(rootDirectory: string): string[] {
   const directoryGlobs = [...TEST_DIRECTORIES].map((name) => `${rootDirectory}/**/${name}/**`);
   const fileGlobs = TEST_SUFFIXES.map((suffix) => `${rootDirectory}/**/*.${suffix}.*`);
   return [...directoryGlobs, ...fileGlobs];
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** The parsed JSON in `path`, or the read or parse error's message. */
+export function readJsonFile(path: string): Result<unknown> {
+  try {
+    return ok(JSON.parse(readFileSync(path, "utf8")) as unknown);
+  } catch (error) {
+    return fail(errorMessage(error));
+  }
 }
 
 interface WalkOptions {
