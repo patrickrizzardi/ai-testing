@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { IGNORED_DIRECTORIES, isTestPath, testIgnoreGlobs } from "../files.ts";
-import { fail, ok, type Finding, type Result } from "../types.ts";
+import { fail, ok, sortFindings, type Finding, type Result } from "../types.ts";
 
 const JSCPD_BIN = join(import.meta.dir, "..", "..", "node_modules", "jscpd", "bin", "jscpd");
 
@@ -47,9 +47,7 @@ export function duplicatesToFindings(report: unknown, solutionDir: string): Find
       message: `duplicates ${originalPath}:${original.start}-${original.end} (${duplicate.lines} lines${tokens})`,
     });
   }
-  return findings.sort(
-    (left, right) => left.file.localeCompare(right.file) || left.line - right.line || left.message.localeCompare(right.message),
-  );
+  return sortFindings(findings);
 }
 
 /**

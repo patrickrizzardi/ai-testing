@@ -6,6 +6,10 @@ export interface Finding {
   message: string;
 }
 
+export function sortFindings(findings: Finding[]): Finding[] {
+  return [...findings].sort((left, right) => left.file.localeCompare(right.file) || left.line - right.line || left.message.localeCompare(right.message));
+}
+
 export interface SourceFile {
   /** Path relative to the solution directory, forward slashes. */
   path: string;
