@@ -1,15 +1,11 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { readJsonFile } from "../files.ts";
+import { runProcess } from "../process.ts";
 import type { TypecheckResult } from "../types.ts";
 
 async function run(command: string[], cwd: string): Promise<{ exitCode: number; output: string }> {
-  const process = Bun.spawn(command, { cwd, stdout: "pipe", stderr: "pipe" });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(process.stdout).text(),
-    new Response(process.stderr).text(),
-    process.exited,
-  ]);
+  const { stdout, stderr, exitCode } = await runProcess(command, { cwd });
   return { exitCode, output: `${stdout}${stderr}`.trim() };
 }
 

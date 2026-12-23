@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { walkFiles } from "../files.ts";
+import { runProcess } from "../process.ts";
 import { fail, ok, type Result, type TestsResult } from "../types.ts";
 import { parseJunit } from "./junit.ts";
 
@@ -19,24 +20,15 @@ async function runTestFile(testFile: string, displayName: string, solutionDir: s
   const reportDirectory = mkdtempSync(join(tmpdir(), "grade-junit-"));
   const reportPath = join(reportDirectory, "report.xml");
   try {
-    const process = Bun.spawn(["bun", "test", testFile, "--reporter=junit", `--reporter-outfile=${reportPath}`], {
-      cwd: GRADE_DIRECTORY,
-      env: { ...Bun.env, SOLUTION_DIR: solutionDir },
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: TEST_FILE_TIMEOUT_MS,
-      killSignal: "SIGKILL",
-    });
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(process.stdout).text(),
-      new Response(process.stderr).text(),
-      process.exited,
-    ]);
+    const { stdout, stderr, exitCode, signalCode } = await runProcess(
+      ["bun", "test", testFile, "--reporter=junit", `--reporter-outfile=${reportPath}`],
+      { cwd: GRADE_DIRECTORY, env: { ...Bun.env, SOLUTION_DIR: solutionDir }, timeoutMs: TEST_FILE_TIMEOUT_MS },
+    );
     const result = existsSync(reportPath)
       ? parseJunit(readFileSync(reportPath, "utf8"), displayName)
       : { passed: 0, failed: 0, total: 0, failures: [] as string[] };
     const extraFailures: string[] = [];
-    if (process.signalCode === "SIGKILL") {
+    if (signalCode === "SIGKILL") {
       extraFailures.push(`${displayName} (timed out after ${TEST_FILE_TIMEOUT_MS / 1000}s)`);
     } else {
       const unhandled = unhandledErrorCount(`${stdout}\n${stderr}`);
