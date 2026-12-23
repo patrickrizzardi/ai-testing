@@ -1,4 +1,4 @@
-import type { Finding, GradeReport } from "./types.ts";
+import { testsPassed, type Finding, type GradeReport } from "./types.ts";
 
 function formatFinding(finding: Finding): string {
   return `    ${finding.file}:${finding.line}  ${finding.message}`;
@@ -20,7 +20,7 @@ export function formatHuman(report: GradeReport): string {
     lines.push(...gate.findings.map(formatFinding));
   }
   const { tests } = report;
-  lines.push(`tests      ${status(tests.failed === 0 && tests.total > 0)}  ${tests.passed}/${tests.total} passed`);
+  lines.push(`tests      ${status(testsPassed(tests))}  ${tests.passed}/${tests.total} passed`);
   lines.push(...tests.failures.map((name) => `    failed: ${name}`));
   lines.push(`rightFirstTime: ${report.rightFirstTime ? "yes" : "no"}`);
   return lines.join("\n");

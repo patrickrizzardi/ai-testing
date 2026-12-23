@@ -1,8 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { IGNORED_DIRECTORIES, isTestPath, TEST_DIRECTORIES } from "../files.ts";
-import { fail, ok, type Finding, type Result } from "../types.ts";
+import { IGNORED_DIRECTORIES, isTestPath, readJsonFile, testIgnoreGlobs, withTempDir } from "../files.ts";
+import { fail, ok, sortFindings, type Finding, type Result } from "../types.ts";
 
 const JSCPD_BIN = join(import.meta.dir, "..", "..", "node_modules", "jscpd", "bin", "jscpd");
 
@@ -47,9 +45,7 @@ export function duplicatesToFindings(report: unknown, solutionDir: string): Find
       message: `duplicates ${originalPath}:${original.start}-${original.end} (${duplicate.lines} lines${tokens})`,
     });
   }
-  return findings.sort(
-    (left, right) => left.file.localeCompare(right.file) || left.line - right.line || left.message.localeCompare(right.message),
-  );
+  return sortFindings(findings);
 }
 
 /**
@@ -58,9 +54,8 @@ export function duplicatesToFindings(report: unknown, solutionDir: string): Find
  * `tests` or `build` must not have all its files ignored.
  */
 function ignoreGlobs(solutionDir: string): string {
-  const ignoredDirectories = [...IGNORED_DIRECTORIES, ...TEST_DIRECTORIES].map((name) => `${solutionDir}/**/${name}/**`);
-  const testFiles = [`${solutionDir}/**/*.test.*`, `${solutionDir}/**/*.spec.*`];
-  return [...ignoredDirectories, ...testFiles].join(",");
+  const ignoredDirectories = [...IGNORED_DIRECTORIES].map((name) => `${solutionDir}/**/${name}/**`);
+  return [...ignoredDirectories, ...testIgnoreGlobs(solutionDir)].join(",");
 }
 
 /**
@@ -69,8 +64,7 @@ function ignoreGlobs(solutionDir: string): string {
  * roughly linear in total source size.
  */
 export async function scanDuplication(solutionDir: string, minTokens: number): Promise<Result<Finding[]>> {
-  const outputDirectory = mkdtempSync(join(tmpdir(), "grade-jscpd-"));
-  try {
+  return withTempDir("grade-jscpd-", async (outputDirectory) => {
     const process = Bun.spawn(
       [
         "bun",
@@ -95,14 +89,8 @@ export async function scanDuplication(solutionDir: string, minTokens: number): P
     );
     const [stderr, exitCode] = await Promise.all([new Response(process.stderr).text(), process.exited]);
     if (exitCode !== 0) return fail(`jscpd exited ${exitCode}: ${stderr.trim()}`);
-    let report: unknown;
-    try {
-      report = JSON.parse(readFileSync(join(outputDirectory, "jscpd-report.json"), "utf8"));
-    } catch (error) {
-      return fail(`jscpd produced no readable report: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    return ok(duplicatesToFindings(report, solutionDir));
-  } finally {
-    rmSync(outputDirectory, { recursive: true, force: true });
-  }
+    const report = readJsonFile(join(outputDirectory, "jscpd-report.json"));
+    if (!report.ok) return fail(`jscpd produced no readable report: ${report.error}`);
+    return ok(duplicatesToFindings(report.value, solutionDir));
+  });
 }

@@ -1,0 +1,28 @@
+export interface ProcessOptions {
+  cwd?: string;
+  env?: Record<string, string | undefined>;
+  timeoutMs?: number;
+}
+
+export interface ProcessResult {
+  stdout: string;
+  stderr: string;
+  exitCode: number;
+  signalCode: Bun.Subprocess["signalCode"];
+}
+
+export async function runProcess(command: string[], options: ProcessOptions = {}): Promise<ProcessResult> {
+  const { timeoutMs, ...spawnOptions } = options;
+  const child = Bun.spawn(command, {
+    ...spawnOptions,
+    stdout: "pipe",
+    stderr: "pipe",
+    ...(timeoutMs === undefined ? {} : { timeout: timeoutMs, killSignal: "SIGKILL" as const }),
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { stdout, stderr, exitCode, signalCode: child.signalCode };
+}

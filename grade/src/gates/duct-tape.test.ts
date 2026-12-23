@@ -1,9 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { describeGate } from "../test-support.ts";
 import { scanDuctTape } from "./duct-tape.ts";
 
 // High tier (validator). Bugs caught: a marker or suppression slipping through (false negative),
 // or text inside strings / prose / identifiers failing a clean solution (false positive).
-const scan = (text: string) => scanDuctTape([{ path: "src/a.ts", text }]);
 
 const positives: [name: string, code: string, messagePart: string][] = [
   ["TODO comment", "// TODO: later\nexport const a = 1;", "TODO"],
@@ -38,18 +37,4 @@ const negatives: [name: string, code: string][] = [
   ["ordinary suppression-free comment", "// ts is great\nexport const a = 1;"],
 ];
 
-describe("duct-tape scanner", () => {
-  test.each(positives)("flags %s", (_name, code, messagePart) => {
-    const findings = scan(code);
-    expect(findings.length).toBeGreaterThanOrEqual(1);
-    expect(findings.some((finding) => finding.message.includes(messagePart))).toBe(true);
-  });
-
-  test.each(negatives)("passes %s", (_name, code) => {
-    expect(scan(code)).toEqual([]);
-  });
-
-  test("names file and 1-based line", () => {
-    expect(scan("export const a = 1;\n\n// TODO soon")).toEqual([{ file: "src/a.ts", line: 3, message: "TODO comment" }]);
-  });
-});
+describeGate("duct-tape scanner", scanDuctTape, { positives, negatives, lineCase: { code: "export const a = 1;\n\n// TODO soon", line: 3, message: "TODO comment" } });

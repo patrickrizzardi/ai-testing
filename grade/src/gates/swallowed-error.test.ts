@@ -1,9 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { describeGate } from "../test-support.ts";
 import { scanSwallowedError } from "./swallowed-error.ts";
 
 // High tier (validator). Bugs caught: an error handler that discards the error passing the gate,
 // or a handler that reports/rethrows/returns the error as a value failing it.
-const scan = (text: string) => scanSwallowedError([{ path: "src/a.ts", text }]);
 
 const positives: [name: string, code: string][] = [
   ["empty catch", "try { f(); } catch {}"],
@@ -41,18 +40,4 @@ const negatives: [name: string, code: string][] = [
   ["catch property that is not called", "const handler = p.catch;"],
 ];
 
-describe("swallowed-error scanner", () => {
-  test.each(positives)("flags %s", (_name, code) => {
-    expect(scan(code).length).toBe(1);
-  });
-
-  test.each(negatives)("passes %s", (_name, code) => {
-    expect(scan(code)).toEqual([]);
-  });
-
-  test("names file and 1-based line", () => {
-    const findings = scan("export function f() {\n  try {\n    g();\n  } catch {}\n}");
-    expect(findings).toHaveLength(1);
-    expect(findings[0]).toMatchObject({ file: "src/a.ts", line: 4 });
-  });
-});
+describeGate("swallowed-error scanner", scanSwallowedError, { positives, negatives, lineCase: { code: "export function f() {\n  try {\n    g();\n  } catch {}\n}", line: 4 } });

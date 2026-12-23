@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { collectComments, findingAt, parseSource, walk } from "../ast.ts";
+import { collectComments, scanFiles, walk } from "../ast.ts";
 import type { Finding, SourceFile } from "../types.ts";
 
 const TODO_MARKER = /\b(TODO|FIXME|HACK|XXX)\b/;
@@ -12,23 +12,20 @@ const SUPPRESSION_DIRECTIVES = ["@ts-ignore", "@ts-expect-error", "eslint-disabl
  * is not flagged. O(n) time and memory per file.
  */
 export function scanDuctTape(files: SourceFile[]): Finding[] {
-  const findings: Finding[] = [];
-  for (const file of files) {
-    const sourceFile = parseSource(file);
+  return scanFiles(files, (sourceFile, report) => {
     for (const comment of collectComments(sourceFile)) {
       const marker = TODO_MARKER.exec(comment.text);
-      if (marker) findings.push(findingAt(sourceFile, comment.pos, `${marker[1]} comment`));
+      if (marker) report(comment.pos, `${marker[1]} comment`);
       for (const directive of SUPPRESSION_DIRECTIVES) {
         if (comment.text.includes(directive)) {
-          findings.push(findingAt(sourceFile, comment.pos, `${directive} suppression comment`));
+          report(comment.pos, `${directive} suppression comment`);
         }
       }
     }
     walk(sourceFile, (node) => {
       if (node.kind === ts.SyntaxKind.AnyKeyword) {
-        findings.push(findingAt(sourceFile, node.getStart(sourceFile), "`any` type"));
+        report(node.getStart(sourceFile), "`any` type");
       }
     });
-  }
-  return findings;
+  });
 }

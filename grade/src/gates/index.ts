@@ -1,14 +1,10 @@
 import type { GateId, TaskConfig } from "../config.ts";
 import { collectSourceFiles, isTestPath } from "../files.ts";
-import { fail, ok, type Finding, type GateResult, type Result, type SourceFile } from "../types.ts";
+import { fail, ok, sortFindings, type Finding, type GateResult, type Result, type SourceFile } from "../types.ts";
 import { scanDuctTape } from "./duct-tape.ts";
 import { scanDuplication } from "./duplication.ts";
 import { scanSqlInjection } from "./sql-injection.ts";
 import { scanSwallowedError } from "./swallowed-error.ts";
-
-function sortFindings(findings: Finding[]): Finding[] {
-  return [...findings].sort((left, right) => left.file.localeCompare(right.file) || left.line - right.line || left.message.localeCompare(right.message));
-}
 
 /** Gates that scan source text; duct-tape alone also covers test files. */
 const TEXT_SCANNERS: Record<Exclude<GateId, "duplication">, { includeTests: boolean; scan: (files: SourceFile[]) => Finding[] }> = {

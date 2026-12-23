@@ -1,7 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { removeTempDirectories, writeSolution } from "../test-support.ts";
 import { duplicatesToFindings, scanDuplication } from "./duplication.ts";
 
 // High tier (validator). Bugs caught: copy-paste passing the gate; clean code failing it; the
@@ -16,23 +14,11 @@ const clone = (functionName: string): string => `export function ${functionName}
 }
 `;
 
-const temporaryDirectories: string[] = [];
-function makeSolution(files: Record<string, string>): string {
-  const directory = mkdtempSync(join(tmpdir(), "grade-dup-test-"));
-  temporaryDirectories.push(directory);
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(join(directory, path, ".."), { recursive: true });
-    writeFileSync(join(directory, path), text);
-  }
-  return directory;
-}
-afterAll(() => {
-  for (const directory of temporaryDirectories) rmSync(directory, { recursive: true, force: true });
-});
+afterAll(removeTempDirectories);
 
 describe("duplication scanner (jscpd)", () => {
   test("flags a pasted function across two files, reported at the later file", async () => {
-    const directory = makeSolution({ "src/a.ts": clone("first"), "src/b.ts": clone("second") });
+    const directory = writeSolution({ "src/a.ts": clone("first"), "src/b.ts": clone("second") });
     const result = await scanDuplication(directory, 60);
     expect(result).toEqual({
       ok: true,
@@ -41,7 +27,7 @@ describe("duplication scanner (jscpd)", () => {
   });
 
   test("passes distinct code", async () => {
-    const directory = makeSolution({
+    const directory = writeSolution({
       "src/a.ts": clone("first"),
       "src/b.ts": "export const greeting = (name: string): string => `hello ${name}`;\n",
     });
@@ -49,12 +35,12 @@ describe("duplication scanner (jscpd)", () => {
   });
 
   test("honours the token threshold", async () => {
-    const directory = makeSolution({ "src/a.ts": clone("first"), "src/b.ts": clone("second") });
+    const directory = writeSolution({ "src/a.ts": clone("first"), "src/b.ts": clone("second") });
     expect(await scanDuplication(directory, 400)).toEqual({ ok: true, value: [] });
   });
 
   test("ignores clones that involve test files", async () => {
-    const directory = makeSolution({ "src/a.ts": clone("first"), "src/a.test.ts": clone("second") });
+    const directory = writeSolution({ "src/a.ts": clone("first"), "src/a.test.ts": clone("second") });
     expect(await scanDuplication(directory, 60)).toEqual({ ok: true, value: [] });
   });
 });

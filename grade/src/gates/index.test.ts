@@ -1,23 +1,21 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { makeTempDirectory, removeTempDirectories, writeSolution } from "../test-support.ts";
 import { runGates } from "./index.ts";
 
 // High tier (validator scope). Bug caught: a gate scanning the wrong set of files: tests must
 // fail duct-tape but must not fail swallowed-error / sql-injection; node_modules is never scanned.
-const directory = mkdtempSync(join(tmpdir(), "grade-gates-test-"));
-afterAll(() => rmSync(directory, { recursive: true, force: true }));
-
-function write(path: string, text: string): void {
-  mkdirSync(join(directory, path, ".."), { recursive: true });
-  writeFileSync(join(directory, path), text);
-}
+const directory = makeTempDirectory();
+afterAll(removeTempDirectories);
 
 test("scopes each gate to the right files and orders results as configured", async () => {
-  write("src/app.ts", "export const a = 1;\n");
-  write("src/app.test.ts", "// TODO test\nexport const b: any = 1;\ntry { b; } catch {}\ndb.query(`SELECT ${b}`);\n");
-  write("node_modules/dep/index.ts", "// TODO vendored\n");
+  writeSolution(
+    {
+      "src/app.ts": "export const a = 1;\n",
+      "src/app.test.ts": "// TODO test\nexport const b: any = 1;\ntry { b; } catch {}\ndb.query(`SELECT ${b}`);\n",
+      "node_modules/dep/index.ts": "// TODO vendored\n",
+    },
+    directory,
+  );
 
   const result = await runGates(directory, {
     entries: [],
