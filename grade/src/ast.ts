@@ -17,6 +17,22 @@ export function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
   ts.forEachChild(node, (child) => walk(child, visit));
 }
 
+/**
+ * Parses each file and lets `scan` report findings against it, in file order.
+ * `report(position, message)` records a finding at the line holding `position`.
+ */
+export function scanFiles(
+  files: SourceFile[],
+  scan: (sourceFile: ts.SourceFile, report: (position: number, message: string) => void) => void,
+): Finding[] {
+  const findings: Finding[] = [];
+  for (const file of files) {
+    const sourceFile = parseSource(file);
+    scan(sourceFile, (position, message) => findings.push(findingAt(sourceFile, position, message)));
+  }
+  return findings;
+}
+
 export interface CommentRange {
   pos: number;
   text: string;

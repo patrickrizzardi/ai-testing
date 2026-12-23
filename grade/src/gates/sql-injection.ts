@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { findingAt, parseSource, unwrapExpression, walk } from "../ast.ts";
+import { scanFiles, unwrapExpression, walk } from "../ast.ts";
 import type { Finding, SourceFile } from "../types.ts";
 
 const SQL_METHODS = new Set(["query", "prepare", "run", "exec", "all", "get", "values"]);
@@ -48,9 +48,7 @@ function dynamicStringText(expression: ts.Expression): string | undefined {
  * followed. O(n) time and memory per file (concatenation chains are walked once).
  */
 export function scanSqlInjection(files: SourceFile[]): Finding[] {
-  const findings: Finding[] = [];
-  for (const file of files) {
-    const sourceFile = parseSource(file);
+  return scanFiles(files, (sourceFile, report) => {
     walk(sourceFile, (node) => {
       if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return;
       const method = node.expression.name.text;
@@ -59,8 +57,7 @@ export function scanSqlInjection(files: SourceFile[]): Finding[] {
       const text = dynamicStringText(sqlArgument);
       if (text === undefined || !SQL_KEYWORDS.test(text)) return;
       const kind = isConcatenation(unwrapExpression(sqlArgument)) ? "string concatenation" : "template literal";
-      findings.push(findingAt(sourceFile, sqlArgument.getStart(sourceFile), `.${method}() builds SQL from a ${kind}; bind parameters instead`));
+      report(sqlArgument.getStart(sourceFile), `.${method}() builds SQL from a ${kind}; bind parameters instead`);
     });
-  }
-  return findings;
+  });
 }

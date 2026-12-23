@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { findingAt, parseSource, unwrapExpression, walk } from "../ast.ts";
+import { scanFiles, unwrapExpression, walk } from "../ast.ts";
 import type { Finding, SourceFile } from "../types.ts";
 
 /** A value that carries no information about the failure it replaces. */
@@ -50,14 +50,12 @@ function handlerReason(handler: ts.Expression): string | undefined {
  * O(n) time and memory per file.
  */
 export function scanSwallowedError(files: SourceFile[]): Finding[] {
-  const findings: Finding[] = [];
-  for (const file of files) {
-    const sourceFile = parseSource(file);
+  return scanFiles(files, (sourceFile, report) => {
     walk(sourceFile, (node) => {
       if (ts.isCatchClause(node)) {
         const reason = swallowReason(node.block.statements);
         if (reason) {
-          findings.push(findingAt(sourceFile, node.getStart(sourceFile), `catch block swallows the error: ${reason}`));
+          report(node.getStart(sourceFile), `catch block swallows the error: ${reason}`);
         }
         return;
       }
@@ -70,10 +68,9 @@ export function scanSwallowedError(files: SourceFile[]): Finding[] {
       ) {
         const reason = handlerReason(node.arguments[0]);
         if (reason) {
-          findings.push(findingAt(sourceFile, node.expression.name.getStart(sourceFile), `.catch() handler swallows the error: ${reason}`));
+          report(node.expression.name.getStart(sourceFile), `.catch() handler swallows the error: ${reason}`);
         }
       }
     });
-  }
-  return findings;
+  });
 }
