@@ -19,24 +19,43 @@ export function testIgnoreGlobs(rootDirectory: string): string[] {
   return [...directoryGlobs, ...fileGlobs];
 }
 
+interface WalkOptions {
+  keep: (relativePath: string) => boolean;
+  ignoredDirectories?: ReadonlySet<string>;
+}
+
+/**
+ * Paths of the files under `rootDirectory` that `keep` accepts, relative to it
+ * with `/` separators and sorted by code unit, so scans are deterministic.
+ * Directories named in `ignoredDirectories` are not entered.
+ * O(f log f) time for f files.
+ */
+export function walkFiles(rootDirectory: string, options: WalkOptions): string[] {
+  const found: string[] = [];
+  const visit = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const fullPath = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        if (!options.ignoredDirectories?.has(entry.name)) visit(fullPath);
+      } else if (entry.isFile()) {
+        const path = relative(rootDirectory, fullPath).split("\\").join("/");
+        if (options.keep(path)) found.push(path);
+      }
+    }
+  };
+  visit(rootDirectory);
+  return found.sort();
+}
+
 /**
  * Every TypeScript file under the solution directory, ignoring dependency and
  * build folders, sorted by path so scans are deterministic.
  * O(f log f) time for f files.
  */
 export function collectSourceFiles(solutionDir: string): SourceFile[] {
-  const files: SourceFile[] = [];
-  const visit = (directory: string): void => {
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      const fullPath = join(directory, entry.name);
-      if (entry.isDirectory()) {
-        if (!IGNORED_DIRECTORIES.has(entry.name)) visit(fullPath);
-      } else if (entry.isFile() && SOURCE_EXTENSION.test(entry.name)) {
-        const path = relative(solutionDir, fullPath).split("\\").join("/");
-        files.push({ path, text: readFileSync(fullPath, "utf8") });
-      }
-    }
-  };
-  visit(solutionDir);
-  return files.sort((first, second) => (first.path < second.path ? -1 : first.path > second.path ? 1 : 0));
+  const paths = walkFiles(solutionDir, {
+    keep: (path) => SOURCE_EXTENSION.test(path),
+    ignoredDirectories: IGNORED_DIRECTORIES,
+  });
+  return paths.map((path) => ({ path, text: readFileSync(join(solutionDir, path), "utf8") }));
 }

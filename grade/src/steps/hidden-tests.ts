@@ -1,22 +1,13 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join } from "node:path";
+import { walkFiles } from "../files.ts";
 import { fail, ok, type Result, type TestsResult } from "../types.ts";
 import { parseJunit } from "./junit.ts";
 
 const GRADE_DIRECTORY = join(import.meta.dir, "..", "..");
 const HIDDEN_DIRECTORY = join(GRADE_DIRECTORY, "hidden");
 const TEST_FILE_TIMEOUT_MS = 120_000;
-
-function findTestFiles(directory: string): string[] {
-  const found: string[] = [];
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const fullPath = join(directory, entry.name);
-    if (entry.isDirectory()) found.push(...findTestFiles(fullPath));
-    else if (entry.isFile() && entry.name.endsWith(".test.ts")) found.push(fullPath);
-  }
-  return found.sort();
-}
 
 /** Counts in bun's text summary, e.g. "2 errors": failures that never reach the JUnit report. */
 function unhandledErrorCount(output: string): number {
@@ -74,12 +65,12 @@ export async function runHiddenTests(taskId: string, solutionDir: string): Promi
   if (!existsSync(taskDirectory) || !statSync(taskDirectory).isDirectory()) {
     return fail(`hidden tests for task "${taskId}" not found: ${taskDirectory} does not exist`);
   }
-  const testFiles = findTestFiles(taskDirectory);
+  const testFiles = walkFiles(taskDirectory, { keep: (path) => path.endsWith(".test.ts") });
   if (testFiles.length === 0) return fail(`hidden tests for task "${taskId}" not found: no *.test.ts under ${taskDirectory}`);
 
   const total: TestsResult = { passed: 0, failed: 0, total: 0, failures: [] };
   for (const testFile of testFiles) {
-    const result = await runTestFile(testFile, relative(taskDirectory, testFile).split("\\").join("/"), solutionDir);
+    const result = await runTestFile(join(taskDirectory, testFile), testFile, solutionDir);
     total.passed += result.passed;
     total.failed += result.failed;
     total.total += result.total;
