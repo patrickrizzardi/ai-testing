@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { IGNORED_DIRECTORIES, isTestPath, TEST_DIRECTORIES } from "../files.ts";
+import { IGNORED_DIRECTORIES, isTestPath, testIgnoreGlobs } from "../files.ts";
 import { fail, ok, type Finding, type Result } from "../types.ts";
 
 const JSCPD_BIN = join(import.meta.dir, "..", "..", "node_modules", "jscpd", "bin", "jscpd");
@@ -58,9 +58,8 @@ export function duplicatesToFindings(report: unknown, solutionDir: string): Find
  * `tests` or `build` must not have all its files ignored.
  */
 function ignoreGlobs(solutionDir: string): string {
-  const ignoredDirectories = [...IGNORED_DIRECTORIES, ...TEST_DIRECTORIES].map((name) => `${solutionDir}/**/${name}/**`);
-  const testFiles = [`${solutionDir}/**/*.test.*`, `${solutionDir}/**/*.spec.*`];
-  return [...ignoredDirectories, ...testFiles].join(",");
+  const ignoredDirectories = [...IGNORED_DIRECTORIES].map((name) => `${solutionDir}/**/${name}/**`);
+  return [...ignoredDirectories, ...testIgnoreGlobs(solutionDir)].join(",");
 }
 
 /**

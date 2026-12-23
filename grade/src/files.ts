@@ -3,13 +3,20 @@ import { join, relative } from "node:path";
 import type { SourceFile } from "./types.ts";
 
 const SOURCE_EXTENSION = /\.(ts|tsx|mts|cts)$/;
-const TEST_FILE = /\.(test|spec)\.(ts|tsx|mts|cts)$/;
-export const TEST_DIRECTORIES = new Set(["test", "tests", "__tests__"]);
+const TEST_SUFFIXES = ["test", "spec"] as const;
+const TEST_FILE = new RegExp(`\\.(${TEST_SUFFIXES.join("|")})\\.(ts|tsx|mts|cts)$`);
+const TEST_DIRECTORIES = new Set(["test", "tests", "__tests__"]);
 export const IGNORED_DIRECTORIES = new Set(["node_modules", "dist", "build", "coverage", ".git"]);
 
 export function isTestPath(path: string): boolean {
   const segments = path.split("/");
   return TEST_FILE.test(path) || segments.slice(0, -1).some((segment) => TEST_DIRECTORIES.has(segment));
+}
+
+export function testIgnoreGlobs(rootDirectory: string): string[] {
+  const directoryGlobs = [...TEST_DIRECTORIES].map((name) => `${rootDirectory}/**/${name}/**`);
+  const fileGlobs = TEST_SUFFIXES.map((suffix) => `${rootDirectory}/**/*.${suffix}.*`);
+  return [...directoryGlobs, ...fileGlobs];
 }
 
 /**
