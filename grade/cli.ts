@@ -7,7 +7,7 @@ import { formatHuman, formatJson } from "./src/report.ts";
 import { runHiddenTests } from "./src/steps/hidden-tests.ts";
 import { runLayout } from "./src/steps/layout.ts";
 import { runTypecheck } from "./src/steps/typecheck.ts";
-import type { GradeReport } from "./src/types.ts";
+import { testsPassed, type GradeReport } from "./src/types.ts";
 
 const USAGE = "usage: bun grade/cli.ts <task-id> <solution-dir> [--json]";
 
@@ -43,8 +43,7 @@ const rightFirstTime =
   layout.pass &&
   typecheck.pass &&
   gates.value.every((gate) => gate.pass) &&
-  tests.value.failed === 0 &&
-  tests.value.total > 0;
+  testsPassed(tests.value);
 
 const report: GradeReport = {
   task: taskId,

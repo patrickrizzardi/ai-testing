@@ -40,6 +40,10 @@ export interface TestsResult {
   failures: string[];
 }
 
+export function testsPassed(tests: TestsResult): boolean {
+  return tests.failed === 0 && tests.total > 0;
+}
+
 export interface GradeReport {
   task: string;
   solutionDir: string;
