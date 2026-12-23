@@ -20,7 +20,6 @@ export function testIgnoreGlobs(rootDirectory: string): string[] {
   return [...directoryGlobs, ...fileGlobs];
 }
 
-/** Runs `work` with a fresh temporary directory named from `prefix`, removed afterwards even if `work` throws. */
 export async function withTempDir<Value>(prefix: string, work: (directory: string) => Value | Promise<Value>): Promise<Value> {
   const directory = mkdtempSync(join(tmpdir(), prefix));
   try {
@@ -34,7 +33,6 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** The parsed JSON in `path`, or the read or parse error's message. */
 export function readJsonFile(path: string): Result<unknown> {
   try {
     return ok(JSON.parse(readFileSync(path, "utf8")) as unknown);
@@ -48,12 +46,6 @@ interface WalkOptions {
   ignoredDirectories?: ReadonlySet<string>;
 }
 
-/**
- * Paths of the files under `rootDirectory` that `keep` accepts, relative to it
- * with `/` separators and sorted by code unit, so scans are deterministic.
- * Directories named in `ignoredDirectories` are not entered.
- * O(f log f) time for f files.
- */
 export function walkFiles(rootDirectory: string, options: WalkOptions): string[] {
   const found: string[] = [];
   const visit = (directory: string): void => {

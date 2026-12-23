@@ -11,11 +11,6 @@ export interface ProcessResult {
   signalCode: Bun.Subprocess["signalCode"];
 }
 
-/**
- * Runs `command` with piped output and resolves once it exits and both streams
- * are read. With `timeoutMs` the child is killed with SIGKILL when it runs
- * past it, which shows as `signalCode === "SIGKILL"`.
- */
 export async function runProcess(command: string[], options: ProcessOptions = {}): Promise<ProcessResult> {
   const { timeoutMs, ...spawnOptions } = options;
   const child = Bun.spawn(command, {
